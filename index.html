@@ -305,7 +305,8 @@ function viewMore(){
     <button class="btn" data-act="backup">Backup erstellen</button>
     <button class="btn sec" data-act="import">Backup einlesen</button>
   </div>
-  <div class="card"><b>📅 In den Kalender übernehmen</b>
+  ${googleCard()}
+  <div class="card"><b>📅 Kalenderdatei (einmaliger Import)</b>
     <p>Exportiert Geburtstage und Aufgaben mit Datum als .ics-Datei. Im Kalender importiert, bekommst du echte Erinnerungen – auch wenn die App geschlossen ist.</p>
     <button class="btn sec" data-act="ics">Kalenderdatei erstellen</button>
   </div>
@@ -360,6 +361,13 @@ $("#main").addEventListener("click", e => {
     case "import": $("#imp").click(); break;
     case "ics": exportICS(); break;
     case "notify": askNotify(); break;
+    case "gsync": syncGoogle(); break;
+    case "gsetup": gEditing = true; render(); break;
+    case "gsave": {
+      const v = ($("#gcid").value || "").trim();
+      if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){ toast("Das sieht nicht nach einer Client-ID aus (…apps.googleusercontent.com)"); return; }
+      state.gClientId = v; gEditing = false; gToken = null; save(); render(); toast("Client-ID gespeichert"); break;
+    }
   }
 });
 $("#nav").addEventListener("click", e => {
@@ -463,7 +471,8 @@ async function shareOrDownload(text, base, ext, mime, title){
   return true;
 }
 async function exportBackup(){
-  const data = JSON.stringify({app:"organizer", version:1, exported:new Date().toISOString(), items:state.items}, null, 2);
+  const data = JSON.stringify({app:"organizer", version:1, exported:new Date().toISOString(), items:state.items,
+    settings:{gClientId:state.gClientId || null, gCalendarId:state.gCalendarId || null}}, null, 2);
   if (await shareOrDownload(data, "organizer-backup", "json", "application/json", "Organizer-Backup")){
     state.lastBackup = Date.now(); save(); render(); toast("Backup erstellt");
   }
@@ -481,6 +490,9 @@ $("#imp").addEventListener("change", async e => {
       if (i >= 0) state.items[i] = x; else state.items.push(x);
       n++;
     });
+    const st = d.settings || {};
+    if (!state.gClientId && st.gClientId) state.gClientId = st.gClientId;
+    if (!state.gCalendarId && st.gCalendarId) state.gCalendarId = st.gCalendarId;
     save(); render(); toast(`${n} Einträge eingelesen`, () => restore(snap));
   } catch(err){ toast("Datei konnte nicht gelesen werden"); }
 });
@@ -511,6 +523,133 @@ function exportICS(){
   if (!n){ toast("Keine Einträge mit Datum vorhanden"); return; }
   shareOrDownload(L.join("\r\n"), "organizer-kalender", "ics", "text/calendar", "Organizer-Kalender")
     .then(ok => ok && toast(`${n} Termine exportiert`));
+}
+
+/* ---------- Google Kalender (Abgleich in eigenen Kalender „Organizer“) ---------- */
+const GSCOPE = "https://www.googleapis.com/auth/calendar.app.created";
+const GAPI = "https://www.googleapis.com/calendar/v3";
+const TZ = (Intl.DateTimeFormat().resolvedOptions().timeZone) || "Europe/Berlin";
+let gToken = null, gTokenExp = 0, gBusy = false, gEditing = false;
+
+function googleCard(){
+  if (!state.gClientId || gEditing){
+    return `<div class="card"><b>🔄 Google Kalender</b>
+      <p>Einmalig einrichten: die Client-ID aus der Google Cloud Console hier einfügen.</p>
+      <input id="gcid" placeholder="…apps.googleusercontent.com" autocomplete="off" value="${esc(state.gClientId || "")}">
+      <button class="btn" data-act="gsave">Speichern</button></div>`;
+  }
+  loadGis().catch(() => {});
+  const last = state.gLastSync ? new Date(state.gLastSync).toLocaleString("de-DE", {dateStyle:"short", timeStyle:"short"}) : "noch nie";
+  return `<div class="card"><b>🔄 Google Kalender</b>
+    <p>Überträgt Geburtstage und Aufgaben mit Datum in deinen Kalender „Organizer“. Erledigte und gelöschte Einträge verschwinden dort wieder. Letzter Abgleich: ${last}.</p>
+    <p id="gstatus" class="hide"></p>
+    <button class="btn" data-act="gsync">Jetzt abgleichen</button>
+    <button class="linkbtn" data-act="gsetup">Client-ID ändern</button></div>`;
+}
+function setGStatus(t){ const el = $("#gstatus"); if (el){ el.textContent = t; el.classList.toggle("hide", !t); } }
+function loadGis(){
+  if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  if (loadGis.p) return loadGis.p;
+  return loadGis.p = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+    s.onload = () => res();
+    s.onerror = () => { loadGis.p = null; rej(new Error("Google-Anmeldung nicht erreichbar – bist du online?")); };
+    document.head.appendChild(s);
+  });
+}
+function getToken(){
+  if (gToken && Date.now() < gTokenExp - 60000) return Promise.resolve(gToken);
+  return loadGis().then(() => new Promise((res, rej) => {
+    const tc = google.accounts.oauth2.initTokenClient({
+      client_id: state.gClientId, scope: GSCOPE,
+      callback: r => {
+        if (r.error) return rej(new Error("Google: " + (r.error_description || r.error)));
+        gToken = r.access_token; gTokenExp = Date.now() + (r.expires_in || 3600) * 1000; res(gToken);
+      },
+      error_callback: e => rej(new Error(e && e.type === "popup_closed" ? "Anmeldung abgebrochen" : "Anmeldung fehlgeschlagen" + (e && e.type ? ` (${e.type})` : "")))
+    });
+    tc.requestAccessToken({prompt: ""});
+  }));
+}
+async function gfetch(path, opt = {}){
+  const tok = await getToken();
+  return fetch(GAPI + path, Object.assign({}, opt, {headers: {Authorization: "Bearer " + tok, "Content-Type": "application/json"}}));
+}
+async function apiErr(r){
+  let m = "Fehler " + r.status;
+  try { const j = await r.json(); if (j.error && j.error.message) m = j.error.message; } catch(e){}
+  if (r.status === 401) gToken = null;
+  return new Error("Google: " + m);
+}
+// Google erlaubt in Termin-IDs nur 0-9 und a-v → ID als Hex kodieren
+const eventId = it => "org" + Array.from(it.id).map(c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+function eventBody(it){
+  const RR = {daily:"DAILY", weekly:"WEEKLY", monthly:"MONTHLY", yearly:"YEARLY"};
+  const b = {status:"confirmed", transparency:"transparent",
+             description: (it.note ? it.note + "\n\n" : "") + "Aus dem Organizer – Änderungen bitte in der App machen."};
+  if (it.type === "birthday"){
+    const s = parse(it.due), e = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1, 12);
+    b.summary = `🎂 ${it.title}`;
+    b.start = {date: ymd(s)}; b.end = {date: ymd(e)};
+    b.recurrence = ["RRULE:FREQ=YEARLY"];
+    b.reminders = {useDefault:false, overrides:[{method:"popup", minutes:900}]};   // Vortag 9:00
+  } else {
+    b.summary = it.title;
+    b.start = {dateTime: it.due + "T09:00:00", timeZone: TZ};
+    b.end = {dateTime: it.due + "T09:15:00", timeZone: TZ};
+    if (it.repeat && it.repeat !== "none") b.recurrence = [`RRULE:FREQ=${RR[it.repeat]}`];
+    b.reminders = {useDefault:false, overrides:[{method:"popup", minutes:0}]};     // am Tag 9:00
+  }
+  return b;
+}
+async function syncGoogle(){
+  if (gBusy) return;
+  if (!state.gClientId){ toast("Bitte zuerst die Client-ID eintragen"); return; }
+  if (!navigator.onLine){ toast("Keine Internetverbindung"); return; }
+  gBusy = true; setGStatus("Verbinde mit Google …");
+  try {
+    await getToken();
+    let cal = state.gCalendarId;
+    if (cal){
+      const r = await gfetch(`/calendars/${encodeURIComponent(cal)}`);
+      if (r.status === 404 || r.status === 403) cal = null; else if (!r.ok) throw await apiErr(r);
+    }
+    if (!cal){
+      const r = await gfetch("/calendars", {method:"POST", body: JSON.stringify({summary:"Organizer", timeZone: TZ})});
+      if (!r.ok) throw await apiErr(r);
+      cal = (await r.json()).id; state.gCalendarId = cal; save();
+    }
+    const base = `/calendars/${encodeURIComponent(cal)}/events`;
+    const want = state.items.filter(i => i.due && (i.type === "birthday" || (i.type === "task" && !i.done)));
+    const wantIds = new Set(want.map(eventId));
+    let n = 0;
+    for (const it of want){
+      setGStatus(`Übertrage ${++n} von ${want.length} …`);
+      const id = eventId(it);
+      let r = await gfetch(`${base}/${id}`, {method:"PUT", body: JSON.stringify(eventBody(it))});
+      if (r.status === 404 || r.status === 410) r = await gfetch(base, {method:"POST", body: JSON.stringify(Object.assign(eventBody(it), {id}))});
+      if (!r.ok) throw await apiErr(r);
+    }
+    setGStatus("Räume auf …");
+    let page = "", removed = 0;
+    do {
+      const r = await gfetch(`${base}?maxResults=2500${page ? "&pageToken=" + encodeURIComponent(page) : ""}`);
+      if (!r.ok) throw await apiErr(r);
+      const j = await r.json();
+      for (const ev of (j.items || [])){
+        if (ev.id.startsWith("org") && !wantIds.has(ev.id) && ev.status !== "cancelled"){
+          const d = await gfetch(`${base}/${ev.id}`, {method:"DELETE"});
+          if (d.ok || d.status === 404 || d.status === 410) removed++;
+        }
+      }
+      page = j.nextPageToken || "";
+    } while (page);
+    state.gLastSync = Date.now(); save(); render();
+    toast(`Google Kalender aktuell: ${want.length} Einträge${removed ? `, ${removed} entfernt` : ""}`);
+  } catch(e){
+    render(); toast(e.message || "Abgleich fehlgeschlagen");
+  } finally { gBusy = false; }
 }
 
 /* ---------- Benachrichtigungen ---------- */
