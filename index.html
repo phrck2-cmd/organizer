@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Organizer</title>
+<style>
+:root{--bg:#f4f6f4;--card:#fff;--fg:#1c2421;--muted:#6b7570;--line:#e2e6e3;--accent:#1f6f5c;--accent-fg:#fff;--p1:#d64545;--p2:#e0a030;--p3:#9aa8a2;--over:#c0392b;--soft:#e8f1ed}
+@media (prefers-color-scheme:dark){:root{--bg:#111513;--card:#1b201e;--fg:#e8ece9;--muted:#93a09a;--line:#2a312e;--accent:#4fb393;--accent-fg:#0d1a15;--soft:#1f2c27;--over:#ff7b6b}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+#quick{display:flex;gap:8px}
+#qi{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);font-size:16px}
+#qi:focus{outline:2px solid var(--accent);border-color:transparent}
+.add{width:48px;border-radius:12px;background:var(--accent);color:var(--accent-fg);font-size:24px;font-weight:600}
+.qopts{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg button{padding:6px 10px;border-radius:8px;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--soft);color:var(--fg);font-weight:600}
+.seg.prio button{font-size:18px;padding:4px 9px;line-height:1}
+.seg.prio button[data-v="1"]{color:var(--p1)}.seg.prio button[data-v="2"]{color:var(--p2)}.seg.prio button[data-v="3"]{color:var(--p3)}
+main{padding:8px 12px calc(84px + env(safe-area-inset-bottom))}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 4px 6px;font-weight:600}
+h2 .c{font-weight:400}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.item{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-top:1px solid var(--line);min-height:52px}
+.item:first-child{border-top:0}
+.item .body{flex:1;min-width:0;cursor:pointer}
+.item .t{overflow-wrap:anywhere}
+.item .m{font-size:13px;color:var(--muted);margin-top:1px}
+.item.done .t{text-decoration:line-through;color:var(--muted)}
+.over{color:var(--over);font-weight:600}.today{color:var(--accent);font-weight:600}
+.chk{width:24px;height:24px;flex:none;border:2px solid var(--muted);border-radius:50%;position:relative}
+.chk.on{background:var(--accent);border-color:var(--accent)}
+.chk.on::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid var(--accent-fg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.ico{width:24px;flex:none;text-align:center;font-size:18px}
+.dot{width:36px;height:36px;flex:none;display:grid;place-items:center}
+.dot::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--p3)}
+.dot.p1::before{background:var(--p1)}.dot.p2::before{background:var(--p2)}
+.empty{text-align:center;color:var(--muted);padding:40px 20px}
+.empty b{display:block;font-size:40px;margin-bottom:8px}
+.banner{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:14px}
+.banner button{margin-left:auto;font-weight:600;color:var(--accent);white-space:nowrap}
+.linkbtn{display:block;width:100%;text-align:center;color:var(--muted);padding:10px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:8px 0 10px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:20px;filter:grayscale(1);opacity:.7}
+nav button.on{color:var(--accent);font-weight:600}
+nav button.on span{filter:none;opacity:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.card p{margin:4px 0 12px;color:var(--muted);font-size:14px}
+.btn{display:block;width:100%;padding:12px;border-radius:10px;background:var(--accent);color:var(--accent-fg);font-weight:600;margin-top:8px}
+.btn.sec{background:var(--soft);color:var(--fg)}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);background:var(--card);color:var(--fg)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:16px}
+dialog h3{margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{min-height:70px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cb{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--fg);font-size:15px}
+.cb input{width:auto}
+.acts{display:flex;gap:8px;margin-top:16px}
+.acts button{padding:11px 14px;border-radius:10px;font-weight:600}
+.acts .del{color:var(--over);margin-right:auto}
+.acts .ok{background:var(--accent);color:var(--accent-fg)}
+.hide{display:none!important}
+#toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;transition:.2s;background:#222;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:14px;align-items:center;max-width:92vw;z-index:20;font-size:14px}
+#toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+#toast button{color:#7fe0bf;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <form id="quick" autocomplete="off">
+    <input id="qi" placeholder="Neue Aufgabe …" enterkeyhint="done" aria-label="Neuer Eintrag">
+    <button class="add" aria-label="Hinzufügen">+</button>
+  </form>
+  <div class="qopts">
+    <div class="seg" id="qtype">
+      <button type="button" data-v="task" class="on">Aufgabe</button>
+      <button type="button" data-v="idea">Idee</button>
+      <button type="button" data-v="birthday">Geburtstag</button>
+    </div>
+    <div class="seg prio" id="qprio" aria-label="Priorität">
+      <button type="button" data-v="1" aria-label="Hoch">●</button>
+      <button type="button" data-v="2" class="on" aria-label="Mittel">●</button>
+      <button type="button" data-v="3" aria-label="Niedrig">●</button>
+    </div>
+  </div>
+</header>
+
+<main id="main"></main>
+
+<nav id="nav">
+  <button data-v="today" class="on"><span>☀️</span>Heute</button>
+  <button data-v="tasks"><span>✅</span>Aufgaben</button>
+  <button data-v="ideas"><span>💡</span>Ideen</button>
+  <button data-v="dates"><span>📅</span>Termine</button>
+  <button data-v="more"><span>⚙️</span>Mehr</button>
+</nav>
+
+<dialog id="dlg">
+  <form id="f" method="dialog">
+    <h3 id="fh">Eintrag</h3>
+    <label for="f-type">Typ</label>
+    <select id="f-type">
+      <option value="task">Aufgabe</option>
+      <option value="idea">Idee</option>
+      <option value="birthday">Geburtstag</option>
+    </select>
+    <label for="f-title">Titel</label>
+    <input id="f-title" required>
+    <div class="row2">
+      <div id="w-prio">
+        <label for="f-prio">Priorität</label>
+        <select id="f-prio"><option value="1">Hoch</option><option value="2">Mittel</option><option value="3">Niedrig</option></select>
+      </div>
+      <div id="w-due">
+        <label for="f-due" id="l-due">Fällig am</label>
+        <input id="f-due" type="date">
+      </div>
+    </div>
+    <div id="w-rep">
+      <label for="f-rep">Wiederholen</label>
+      <select id="f-rep">
+        <option value="none">Nicht wiederholen</option>
+        <option value="daily">Täglich</option>
+        <option value="weekly">Wöchentlich</option>
+        <option value="monthly">Monatlich</option>
+        <option value="yearly">Jährlich</option>
+      </select>
+    </div>
+    <label class="cb" id="w-noyear"><input type="checkbox" id="f-noyear"> Geburtsjahr unbekannt</label>
+    <label for="f-note">Notiz</label>
+    <textarea id="f-note" placeholder="Optional – z. B. Geschenkideen"></textarea>
+    <div class="acts">
+      <button type="button" class="del" id="f-del">Löschen</button>
+      <button type="button" id="f-cancel">Abbrechen</button>
+      <button type="submit" class="ok">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="imp" accept=".json,.txt,application/json,text/plain" class="hide">
+<div id="toast" role="status"><span id="tmsg"></span><button id="tbtn" class="hide">Rückgängig</button></div>
+
+<script>
+"use strict";
+const KEY = "organizer.v1";
+const TYPES = {task:"Aufgabe", idea:"Idee", birthday:"Geburtstag"};
+const PRIO = {1:"Hoch", 2:"Mittel", 3:"Niedrig"};
+const REP = {none:"", daily:"Täglich", weekly:"Wöchentlich", monthly:"Monatlich", yearly:"Jährlich"};
+const $ = s => document.querySelector(s);
+
+/* ---------- Speicher ---------- */
+let state = load();
+function load(){
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.items)) return d; } catch(e){}
+  return {version:1, items:[], lastBackup:null, lastNotified:null};
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ toast("Speichern fehlgeschlagen – bitte Backup machen!"); }
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const snapshot = () => JSON.stringify(state.items);
+const restore = s => { state.items = JSON.parse(s); save(); render(); };
+
+/* ---------- Datum ---------- */
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d, 12); };
+const today = () => { const d = new Date(); d.setHours(12,0,0,0); return d; };
+const daysIn = (y,m) => new Date(y, m+1, 0).getDate();
+const diffDays = (a,b) => Math.round((a - b) / 86400000);
+function addMonths(d, n){
+  const t = new Date(d.getFullYear(), d.getMonth()+n, 1, 12);
+  t.setDate(Math.min(d.getDate(), daysIn(t.getFullYear(), t.getMonth())));
+  return t;
+}
+function nth(anchor, rep, k){
+  const a = parse(anchor);
+  if (rep === "daily")   return new Date(a.getFullYear(), a.getMonth(), a.getDate()+k, 12);
+  if (rep === "weekly")  return new Date(a.getFullYear(), a.getMonth(), a.getDate()+7*k, 12);
+  if (rep === "monthly") return addMonths(a, k);
+  if (rep === "yearly")  return addMonths(a, 12*k);
+  return a;
+}
+// nächster Termin der Serie, der nach "ref" liegt
+function nextAfter(anchor, rep, ref){
+  for (let k = 1; k < 100000; k++){ const d = nth(anchor, rep, k); if (d > ref) return d; }
+  return ref;
+}
+function nextBirthday(s){
+  const b = parse(s), t = today();
+  const on = y => new Date(y, b.getMonth(), Math.min(b.getDate(), daysIn(y, b.getMonth())), 12);
+  let d = on(t.getFullYear());
+  if (d < t) d = on(t.getFullYear()+1);
+  return d;
+}
+function nextDate(it){
+  if (it.type === "birthday") return it.due ? nextBirthday(it.due) : null;
+  return it.due ? parse(it.due) : null;
+}
+function fmt(d){
+  const o = {weekday:"short", day:"2-digit", month:"2-digit"};
+  if (d.getFullYear() !== today().getFullYear()) o.year = "numeric";
+  return d.toLocaleDateString("de-DE", o);
+}
+function dueLabel(d){
+  const n = diffDays(d, today());
+  if (n < -1) return `seit ${-n} Tagen überfällig`;
+  if (n === -1) return "seit gestern überfällig";
+  if (n === 0) return "Heute";
+  if (n === 1) return "Morgen";
+  if (n < 7) return `${d.toLocaleDateString("de-DE",{weekday:"long"})} (in ${n} Tagen)`;
+  return fmt(d);
+}
+
+/* ---------- Darstellung ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let view = "today", qType = "task", qPrio = 2, showDone = false;
+
+function row(it){
+  const d = nextDate(it), n = d ? diffDays(d, today()) : null, isB = it.type === "birthday";
+  const meta = [];
+  if (d){
+    let l = dueLabel(d), cls = "";
+    if (isB && !it.noYear) l += ` · wird ${d.getFullYear() - parse(it.due).getFullYear()}`;
+    if (!it.done && n < 0) cls = "over"; else if (!it.done && n === 0) cls = "today";
+    meta.push(`<span class="${cls}">${esc(l)}</span>`);
+  }
+  if (!isB && it.repeat && it.repeat !== "none") meta.push("↻ " + REP[it.repeat]);
+  if (it.note) meta.push(esc(it.note.split("\n")[0].slice(0,60)));
+  const lead = it.type === "task"
+    ? `<button class="chk${it.done?" on":""}" data-act="toggle" aria-label="Erledigt"></button>`
+    : `<span class="ico">${isB ? "🎂" : "💡"}</span>`;
+  const dot = isB ? "" : `<button class="dot p${it.prio}" data-act="prio" aria-label="Priorität: ${PRIO[it.prio]}"></button>`;
+  return `<li class="item${it.done?" done":""}" data-id="${it.id}">${lead}<div class="body" data-act="edit"><div class="t">${esc(it.title)}</div>${meta.length?`<div class="m">${meta.join(" · ")}</div>`:""}</div>${dot}</li>`;
+}
+const section = (title, items) => items.length ? `<h2>${title} <span class="c">${items.length}</span></h2><ul>${items.map(row).join("")}</ul>` : "";
+const empty = (icon, text) => `<div class="empty"><b>${icon}</b>${text}</div>`;
+const dueKey = i => i.due ? parse(i.due).getTime() : Infinity;
+const byPrio = (a,b) => (a.prio - b.prio) || (dueKey(a) - dueKey(b) || 0) || (a.created - b.created);
+const byDate = (a,b) => nextDate(a) - nextDate(b);
+
+function backupBanner(){
+  if (!state.items.length) return "";
+  const days = state.lastBackup ? diffDays(today(), new Date(state.lastBackup)) : null;
+  if (days !== null && days < 30) return "";
+  const txt = days === null ? "Noch keine Sicherung gemacht." : `Letzte Sicherung vor ${days} Tagen.`;
+  return `<div class="banner">💾 ${txt}<button data-act="backup">Jetzt sichern</button></div>`;
+}
+
+function viewToday(){
+  const t = today();
+  const open = state.items.filter(i => i.type === "task" && !i.done);
+  const dated = open.filter(i => i.due).sort(byDate);
+  const over = dated.filter(i => diffDays(parse(i.due), t) < 0);
+  const tod  = dated.filter(i => diffDays(parse(i.due), t) === 0).sort(byPrio);
+  const week = dated.filter(i => { const n = diffDays(parse(i.due), t); return n > 0 && n <= 7; });
+  const bd   = state.items.filter(i => i.type === "birthday" && i.due && diffDays(nextBirthday(i.due), t) <= 14).sort(byDate);
+  const imp  = open.filter(i => !i.due && i.prio === 1).sort(byPrio);
+  const html = section("Überfällig", over) + section("Heute", tod) + section("Geburtstage (14 Tage)", bd)
+             + section("Nächste 7 Tage", week) + section("Wichtig, ohne Datum", imp);
+  return backupBanner() + (html || empty("🌤️", "Heute steht nichts an.<br>Oben einfach etwas eintippen."));
+}
+function viewTasks(){
+  const open = state.items.filter(i => i.type === "task" && !i.done).sort(byPrio);
+  const done = state.items.filter(i => i.type === "task" && i.done).sort((a,b) => (b.doneAt||0) - (a.doneAt||0));
+  let html = open.length ? section("Offen", open) : empty("✅", "Keine offenen Aufgaben.");
+  if (done.length){
+    html += `<button class="linkbtn" data-act="showdone">${showDone ? "Erledigte ausblenden" : `Erledigte anzeigen (${done.length})`}</button>`;
+    if (showDone) html += section("Erledigt", done) + `<button class="linkbtn" data-act="cleardone">Erledigte endgültig löschen</button>`;
+  }
+  return html;
+}
+function viewIdeas(){
+  const ideas = state.items.filter(i => i.type === "idea").sort((a,b) => (a.prio - b.prio) || (b.created - a.created));
+  return ideas.length ? section("Ideen", ideas) : empty("💡", "Noch keine Ideen.<br>Oben „Idee“ wählen und lostippen.");
+}
+function viewDates(){
+  const list = state.items.filter(i => (i.type === "birthday" && i.due) || (i.type === "task" && !i.done && i.due && i.repeat !== "none")).sort(byDate);
+  if (!list.length) return empty("📅", "Hier erscheinen Geburtstage und wiederkehrende Aufgaben.");
+  const groups = {};
+  list.forEach(i => { const d = nextDate(i); const k = d.toLocaleDateString("de-DE",{month:"long", year:"numeric"}); (groups[k] = groups[k] || []).push(i); });
+  return Object.entries(groups).map(([k, v]) => section(k, v)).join("");
+}
+function viewMore(){
+  const n = t => state.items.filter(i => i.type === t).length;
+  const lb = state.lastBackup ? new Date(state.lastBackup).toLocaleDateString("de-DE") : "noch nie";
+  const notif = !("Notification" in window) ? "nicht verfügbar"
+    : Notification.permission === "granted" ? "aktiv" : Notification.permission === "denied" ? "blockiert" : "aus";
+  return `
+  <div class="card"><b>💾 Sichern</b>
+    <p>Letzte Sicherung: ${lb}. Die Datei kannst du z. B. in Google Drive, per Mail oder in einen Ordner speichern.</p>
+    <button class="btn" data-act="backup">Backup erstellen</button>
+    <button class="btn sec" data-act="import">Backup einlesen</button>
+  </div>
+  <div class="card"><b>📅 In den Kalender übernehmen</b>
+    <p>Exportiert Geburtstage und Aufgaben mit Datum als .ics-Datei. Im Kalender importiert, bekommst du echte Erinnerungen – auch wenn die App geschlossen ist.</p>
+    <button class="btn sec" data-act="ics">Kalenderdatei erstellen</button>
+  </div>
+  <div class="card"><b>🔔 Hinweis beim Öffnen</b>
+    <p>Zeigt beim ersten Öffnen am Tag eine Benachrichtigung, wenn etwas fällig ist. Status: ${notif}.</p>
+    <button class="btn sec" data-act="notify">Benachrichtigungen erlauben</button>
+  </div>
+  <div class="card"><b>ℹ️ Übersicht</b>
+    <p>${n("task")} Aufgaben · ${n("idea")} Ideen · ${n("birthday")} Geburtstage<br>
+    Tipps: „!“ am Ende = hohe Priorität. „heute“, „morgen“ oder „übermorgen“ am Ende setzt das Datum. Der farbige Punkt rechts ändert die Priorität per Tipp.</p>
+  </div>`;
+}
+
+function render(){
+  const v = {today:viewToday, tasks:viewTasks, ideas:viewIdeas, dates:viewDates, more:viewMore}[view];
+  $("#main").innerHTML = v();
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === view));
+}
+
+/* ---------- Aktionen ---------- */
+const find = id => state.items.find(i => i.id === id);
+function add(o){
+  const it = Object.assign({id:uid(), type:"task", title:"", note:"", prio:2, due:null, anchor:null, repeat:"none", done:false, noYear:false, created:Date.now()}, o);
+  if (it.due && !it.anchor) it.anchor = it.due;
+  state.items.push(it); save(); render();
+  toast(`${TYPES[it.type]} hinzugefügt`);
+}
+function toggle(it){
+  const snap = snapshot();
+  if (!it.done && it.repeat !== "none" && it.due){
+    const ref = new Date(Math.max(parse(it.due), today()));
+    it.due = ymd(nextAfter(it.anchor || it.due, it.repeat, ref));
+    save(); render();
+    toast(`Erledigt – nächstes Mal: ${fmt(parse(it.due))}`, () => restore(snap));
+  } else {
+    it.done = !it.done; it.doneAt = it.done ? Date.now() : null;
+    save(); render();
+    if (it.done) toast("Erledigt", () => restore(snap));
+  }
+}
+
+$("#main").addEventListener("click", e => {
+  const a = e.target.closest("[data-act]"); if (!a) return;
+  const li = a.closest("li[data-id]"), it = li && find(li.dataset.id);
+  switch (a.dataset.act){
+    case "toggle": toggle(it); break;
+    case "prio": it.prio = it.prio % 3 + 1; save(); render(); break;
+    case "edit": openDialog(it); break;
+    case "showdone": showDone = !showDone; render(); break;
+    case "cleardone": { const snap = snapshot(); state.items = state.items.filter(i => !(i.type === "task" && i.done)); save(); render(); toast("Erledigte gelöscht", () => restore(snap)); break; }
+    case "backup": exportBackup(); break;
+    case "import": $("#imp").click(); break;
+    case "ics": exportICS(); break;
+    case "notify": askNotify(); break;
+  }
+});
+$("#nav").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  view = b.dataset.v; render(); window.scrollTo(0,0);
+});
+
+/* Schnelleingabe */
+const PH = {task:"Neue Aufgabe …", idea:"Neue Idee …", birthday:"Name für Geburtstag …"};
+$("#qtype").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  qType = b.dataset.v;
+  document.querySelectorAll("#qtype button").forEach(x => x.classList.toggle("on", x === b));
+  $("#qprio").classList.toggle("hide", qType === "birthday");
+  $("#qi").placeholder = PH[qType]; $("#qi").focus();
+});
+$("#qprio").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  qPrio = +b.dataset.v;
+  document.querySelectorAll("#qprio button").forEach(x => x.classList.toggle("on", x === b));
+});
+$("#quick").addEventListener("submit", e => {
+  e.preventDefault();
+  const raw = $("#qi").value.trim(); if (!raw) return;
+  $("#qi").value = "";
+  if (qType === "birthday"){ openDialog({type:"birthday", title:raw}); return; }
+  let txt = raw, prio = qPrio, due = null;
+  if (/!\s*$/.test(txt)){ prio = 1; txt = txt.replace(/\s*!+\s*$/, ""); }
+  const m = txt.match(/\s+(heute|morgen|übermorgen)$/i);
+  if (m && qType === "task"){
+    const d = today(); d.setDate(d.getDate() + {heute:0, morgen:1, "übermorgen":2}[m[1].toLowerCase()]);
+    due = ymd(d); txt = txt.slice(0, m.index);
+  }
+  add({type:qType, title:txt.trim() || raw, prio, due});
+});
+
+/* Bearbeiten-Dialog */
+let editing = null;
+function syncDialog(){
+  const t = $("#f-type").value;
+  $("#w-prio").classList.toggle("hide", t === "birthday");
+  $("#w-due").classList.toggle("hide", t === "idea");
+  $("#w-rep").classList.toggle("hide", t !== "task");
+  $("#w-noyear").classList.toggle("hide", t !== "birthday");
+  $("#l-due").textContent = t === "birthday" ? "Geburtsdatum" : "Fällig am";
+}
+function openDialog(it){
+  editing = it.id ? it : null;
+  $("#fh").textContent = editing ? "Bearbeiten" : "Neu";
+  $("#f-type").value = it.type || "task";
+  $("#f-title").value = it.title || "";
+  $("#f-prio").value = it.prio || 2;
+  $("#f-due").value = it.due || "";
+  $("#f-rep").value = it.repeat || "none";
+  $("#f-noyear").checked = !!it.noYear;
+  $("#f-note").value = it.note || "";
+  $("#f-del").classList.toggle("hide", !editing);
+  syncDialog(); $("#dlg").showModal();
+  if (!editing) setTimeout(() => $("#f-due").focus(), 50);
+}
+$("#f-type").addEventListener("change", syncDialog);
+$("#f-cancel").addEventListener("click", () => $("#dlg").close());
+$("#f-del").addEventListener("click", () => {
+  const snap = snapshot();
+  state.items = state.items.filter(i => i !== editing); save(); render();
+  $("#dlg").close(); toast("Gelöscht", () => restore(snap));
+});
+$("#f").addEventListener("submit", e => {
+  e.preventDefault();
+  const type = $("#f-type").value, title = $("#f-title").value.trim();
+  let due = $("#f-due").value || null, repeat = type === "task" ? $("#f-rep").value : "none";
+  if (!title){ $("#f-title").focus(); return; }
+  if (type === "birthday" && !due){ toast("Bitte ein Geburtsdatum eingeben"); $("#f-due").focus(); return; }
+  if (type === "idea") due = null;
+  if (repeat !== "none" && !due) due = ymd(today());
+  const o = {type, title, due, repeat, prio:+$("#f-prio").value, note:$("#f-note").value.trim(), noYear: type === "birthday" && $("#f-noyear").checked};
+  if (type === "birthday" && o.noYear && due) o.due = due = "2000" + due.slice(4);
+  if (editing){
+    if (editing.due !== due || editing.repeat !== repeat) o.anchor = due;
+    Object.assign(editing, o); save(); render(); toast("Gespeichert");
+  } else add(o);
+  $("#dlg").close();
+});
+
+/* ---------- Backup ---------- */
+async function shareOrDownload(text, base, ext, mime, title){
+  const name = `${base}-${ymd(today())}.${ext}`;
+  const tries = [new File([text], name, {type:mime}), new File([text], name.replace(/\.\w+$/, ".txt"), {type:"text/plain"})];
+  if (navigator.canShare){
+    for (const f of tries){
+      if (navigator.canShare({files:[f]})){
+        try { await navigator.share({files:[f], title}); return true; }
+        catch(e){ if (e.name === "AbortError") return false; }
+      }
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type:mime})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return true;
+}
+async function exportBackup(){
+  const data = JSON.stringify({app:"organizer", version:1, exported:new Date().toISOString(), items:state.items}, null, 2);
+  if (await shareOrDownload(data, "organizer-backup", "json", "application/json", "Organizer-Backup")){
+    state.lastBackup = Date.now(); save(); render(); toast("Backup erstellt");
+  }
+}
+$("#imp").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    const items = Array.isArray(d) ? d : d.items;
+    if (!Array.isArray(items)) throw new Error();
+    const snap = snapshot(); let n = 0;
+    items.forEach(x => {
+      if (!x || !x.id || !x.title || !TYPES[x.type]) return;
+      const i = state.items.findIndex(y => y.id === x.id);
+      if (i >= 0) state.items[i] = x; else state.items.push(x);
+      n++;
+    });
+    save(); render(); toast(`${n} Einträge eingelesen`, () => restore(snap));
+  } catch(err){ toast("Datei konnte nicht gelesen werden"); }
+});
+
+/* ---------- Kalender-Export (.ics) ---------- */
+function exportICS(){
+  const icsEsc = s => String(s).replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/[,;]/g, m => "\\" + m);
+  const dt = d => `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+  const stamp = new Date().toISOString().replace(/[-:]/g,"").slice(0,15) + "Z";
+  const alarm = (trig, txt) => ["BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${icsEsc(txt)}`,`TRIGGER:${trig}`,"END:VALARM"];
+  const RR = {daily:"DAILY", weekly:"WEEKLY", monthly:"MONTHLY", yearly:"YEARLY"};
+  const L = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Organizer//DE","CALSCALE:GREGORIAN"];
+  let n = 0;
+  state.items.forEach(it => {
+    if (!it.due || it.type === "idea" || (it.type === "task" && it.done)) return;
+    const isB = it.type === "birthday";
+    const start = isB ? parse(it.due) : parse(it.due);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate()+1, 12);
+    const title = isB ? `🎂 ${it.title}` : it.title;
+    L.push("BEGIN:VEVENT", `UID:${it.id}@organizer`, `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${dt(start)}`, `DTEND;VALUE=DATE:${dt(end)}`, `SUMMARY:${icsEsc(title)}`);
+    if (it.note) L.push(`DESCRIPTION:${icsEsc(it.note)}`);
+    if (isB) L.push("RRULE:FREQ=YEARLY", ...alarm("-PT15H", `Morgen: ${title}`), ...alarm("PT9H", title));
+    else { if (it.repeat !== "none") L.push(`RRULE:FREQ=${RR[it.repeat]}`); L.push(...alarm("PT9H", title)); }
+    L.push("END:VEVENT"); n++;
+  });
+  L.push("END:VCALENDAR");
+  if (!n){ toast("Keine Einträge mit Datum vorhanden"); return; }
+  shareOrDownload(L.join("\r\n"), "organizer-kalender", "ics", "text/calendar", "Organizer-Kalender")
+    .then(ok => ok && toast(`${n} Termine exportiert`));
+}
+
+/* ---------- Benachrichtigungen ---------- */
+async function askNotify(){
+  if (!("Notification" in window)){ toast("Benachrichtigungen werden hier nicht unterstützt"); return; }
+  const p = await Notification.requestPermission(); render();
+  toast(p === "granted" ? "Benachrichtigungen aktiv" : "Nicht erlaubt – in den Handy-Einstellungen änderbar");
+  if (p === "granted"){ state.lastNotified = null; notifyDue(); }
+}
+async function notifyDue(){
+  if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+  const t = today(), key = ymd(t);
+  if (state.lastNotified === key) return;
+  const due = state.items.filter(i => i.type === "task" && !i.done && i.due && diffDays(parse(i.due), t) <= 0);
+  const bd = state.items.filter(i => i.type === "birthday" && i.due && diffDays(nextBirthday(i.due), t) <= 1);
+  if (!due.length && !bd.length) return;
+  const parts = [];
+  if (due.length) parts.push(`${due.length} Aufgabe${due.length > 1 ? "n" : ""} fällig`);
+  bd.forEach(b => parts.push(`🎂 ${b.title} ${diffDays(nextBirthday(b.due), t) === 0 ? "heute" : "morgen"}`));
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    await reg.showNotification("Organizer", {body:parts.join(" · "), icon:"icon-192.png", badge:"icon-192.png", tag:"daily"});
+    state.lastNotified = key; save();
+  } catch(e){}
+}
+
+/* ---------- Toast ---------- */
+let tTimer;
+function toast(msg, undo){
+  $("#tmsg").textContent = msg;
+  const b = $("#tbtn"); b.classList.toggle("hide", !undo);
+  b.onclick = () => { undo(); $("#toast").classList.remove("show"); };
+  $("#toast").classList.add("show");
+  clearTimeout(tTimer); tTimer = setTimeout(() => $("#toast").classList.remove("show"), undo ? 5000 : 2200);
+}
+
+/* ---------- Start ---------- */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
+  navigator.serviceWorker.register("sw.js").then(() => notifyDue()).catch(() => {});
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+document.addEventListener("visibilitychange", () => { if (!document.hidden){ render(); notifyDue(); } });
+render();
+</script>
+</body>
+</html>
